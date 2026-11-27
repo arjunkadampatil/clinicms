@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: clinicms
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: ./build.sh
+    startCommand: gunicorn clinicms.wsgi:application --workers 2 --timeout 60
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: DATABASE_URL
+        sync: false
+      - key: DEMO_MODE
+        value: "True"
+      - key: WEB_CONCURRENCY
+        value: "2"

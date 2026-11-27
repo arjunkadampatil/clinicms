@@ -1,7 +1,7 @@
 # ClinicMS
 
 [![CI](https://github.com/arjunkadampatil/clinicms/actions/workflows/ci.yml/badge.svg)](https://github.com/arjunkadampatil/clinicms/actions/workflows/ci.yml)
-[![Live demo](https://img.shields.io/badge/demo-live-4F46E5)](https://clinicms.onrender.com)
+[![Live demo](https://img.shields.io/badge/demo-live-4F46E5)](https://clinicms-sigma.vercel.app)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB)
 ![Django](https://img.shields.io/badge/django-5.2_LTS-0C4B33)
 ![Coverage](https://img.shields.io/badge/coverage-95%25-06B6D4)
@@ -9,7 +9,7 @@
 
 **Clinic management for small practices: conflict-free appointment booking, a front-desk queue, digital prescriptions and automatic invoices, with a dashboard for every role.**
 
-**Live demo:** https://clinicms.onrender.com. It is hosted on Render's free tier, so the first load after it has been idle takes about 40 s.
+**Live demo:** https://clinicms-sigma.vercel.app. The demo data is rebuilt every night, so today's queue always looks live.
 
 | Role | Username | Password |
 |---|---|---|
@@ -55,7 +55,7 @@ Dark mode: [admin dashboard](docs/screenshots/admin-dashboard-dark.png)
 - **Patient:** next appointment, prescriptions with PDF download, invoices.
 - Searchable, filterable, paginated tables; toasts; empty states; light and dark mode; responsive down to 360px.
 
-**REST API**: 17 operations, JWT auth, Swagger at [`/api/docs/`](https://clinicms.onrender.com/api/docs/).
+**REST API**: 17 operations, JWT auth, Swagger at [`/api/docs/`](https://clinicms-sigma.vercel.app/api/docs/).
 
 ## Architecture
 
@@ -104,7 +104,7 @@ stateDiagram-v2
 | PDFs | xhtml2pdf |
 | Testing | pytest, pytest-django, pytest-cov (CI runs against PostgreSQL 16) |
 | Quality | Ruff (lint + format), GitHub Actions |
-| Deploy | Render (gunicorn + WhiteNoise), Neon PostgreSQL |
+| Deploy | Vercel (Python runtime + Cron) with Neon PostgreSQL; Render blueprint as an alternative |
 
 ## Run locally
 
@@ -129,7 +129,7 @@ npm install
 npm run build:css     # or: npm run watch:css
 ```
 
-`seed_demo` options: `--reset` (wipe and rebuild), `--patients 60`, `--days-back 60`, `--days-ahead 14`, `--seed 42`.
+`seed_demo` builds everything in memory and writes it with bulk inserts (about 3 s for ~1,900 appointments). Options: `--reset` (wipe and rebuild), `--patients 60`, `--days-back 60`, `--days-ahead 14`, `--seed 42`.
 
 ## Environment variables
 
@@ -138,11 +138,12 @@ npm run build:css     # or: npm run watch:css
 | `SECRET_KEY` | in production | Django secret key. The app refuses to start without it when `DEBUG` is off. |
 | `DEBUG` | no | `True` for local development only. Defaults to `False`. |
 | `DATABASE_URL` | no | PostgreSQL URL (e.g. Neon). Empty means local SQLite. |
-| `ALLOWED_HOSTS` | no | Comma-separated hosts. Render's hostname is added automatically. |
+| `ALLOWED_HOSTS` | no | Comma-separated hosts. Vercel and Render hostnames are added automatically. |
 | `CSRF_TRUSTED_ORIGINS` | no | Comma-separated origins with scheme. |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` | no | SMTP settings. Without `EMAIL_HOST`, emails print to the console. |
 | `DEFAULT_FROM_EMAIL` | no | Sender address. |
 | `DEMO_MODE` | no | Shows demo logins on the login page and seeds demo data on deploy. Defaults to `True`. |
+| `CRON_SECRET` | for the nightly reset | Random string. Vercel Cron sends it as `Authorization: Bearer …` to `/cron/reseed/`. Without it (or with `DEMO_MODE=False`) the endpoint returns 404. |
 
 ## API
 
@@ -164,11 +165,11 @@ Interactive docs: **`/api/docs/`** (Swagger) and `/api/redoc/`. Raw schema: `/ap
 | GET | `/api/patients/me/` | patient | Own profile |
 
 ```bash
-TOKEN=$(curl -s -X POST https://clinicms.onrender.com/api/auth/token/ \
+TOKEN=$(curl -s -X POST https://clinicms-sigma.vercel.app/api/auth/token/ \
   -H "Content-Type: application/json" \
   -d '{"username":"patient","password":"Demo@1234"}' | jq -r .access)
 
-curl -s "https://clinicms.onrender.com/api/doctors/1/slots/?date=2026-12-01" \
+curl -s "https://clinicms-sigma.vercel.app/api/doctors/1/slots/?date=2026-12-01" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -178,20 +179,33 @@ curl -s "https://clinicms.onrender.com/api/doctors/1/slots/?date=2026-12-01" \
 pytest --cov
 ```
 
-**108 tests, 95% coverage.** CI runs them against PostgreSQL 16 and fails below 80%. They cover:
+**118 tests, 95% coverage.** CI runs them against PostgreSQL 16 and fails below 80%. They cover:
 
 - **Booking conflicts:** double-booking, the DB constraint without the service layer, cancelled-slot reuse, overlapping patient bookings, off-grid times, past times and non-doctors.
 - **Status machine and permissions:** every role against every gated page, object-level 404s, POST-only actions.
 - **Billing:** fee plus medicine lines, frozen prices, discounts, sequential invoice numbers, paid invoices never rebuilt.
 - **API:** JWT, 201/400/403/409 paths, scoping and filters, OpenAPI schema generation.
 - **End-to-end forms:** signup, booking, consultation formset, payment, availability editing, PDFs and the seed command.
+- **Ops:** the cron endpoint's auth (missing, wrong and lookalike tokens; GET only; hidden when not configured) and `requirements.txt`/`pyproject.toml` parity.
 
-## Deploy (Render + Neon)
+## Deploy
 
-1. Create a free **Neon** project (region: Singapore) and copy the pooled connection string.
-2. On **Render**, choose **New → Blueprint**, select this repo, and Render reads [`render.yaml`](render.yaml).
-3. When prompted, paste the Neon string into `DATABASE_URL`. `SECRET_KEY` is generated automatically.
-4. Deploy. `build.sh` installs dependencies, collects static files, migrates and seeds demo data on the first deploy.
+### Vercel + Neon (live demo)
+
+1. Import the repo in **Vercel**. Django is detected automatically and dependencies come from `pyproject.toml`.
+2. Add the **Neon** integration (Storage → Neon). It creates the database and sets `DATABASE_URL`.
+3. Set the environment variables `SECRET_KEY`, `DEBUG=False`, `DEMO_MODE=True` and `CRON_SECRET` (any long random string).
+4. Set the build command to `python manage.py migrate --no-input && python manage.py seed_demo`.
+5. Deploy. [`vercel.json`](vercel.json) registers a daily cron (18:30 UTC, which is midnight IST) that calls `/cron/reseed/` to rebuild the demo data.
+
+### Render + Neon (alternative)
+
+1. Create a free **Neon** project and copy the pooled connection string.
+2. On **Render**, choose **New → Blueprint** and select this repo. Render reads [`render.yaml`](render.yaml).
+3. Paste the Neon string into `DATABASE_URL`. `SECRET_KEY` is generated automatically.
+4. Deploy. `build.sh` installs dependencies, collects static files, migrates and seeds demo data.
+
+`requirements.txt` (Render, local) and `pyproject.toml` (Vercel) must list the same pinned dependencies. A test fails CI if they drift.
 
 ## Lighthouse (local production build)
 
@@ -217,7 +231,7 @@ The original version was a working prototype. v2 is a ground-up rebuild on the s
 | API | DRF installed but unused | 17 documented operations with JWT |
 | Broken code | Views referencing missing templates (`dashboard/patient.html`, `appointments/availability.html`, …), redirects to a nonexistent `home` URL, a `details` field that didn't exist, a migration named `000X_…` | Removed or rewritten |
 | Repo hygiene | `venv/` (8,300+ files), `db.sqlite3` with real users' emails, `__pycache__` committed | Purged from history; `.gitignore` and `.env.example` |
-| Tests / CI | none | 108 tests, 95% coverage, GitHub Actions on PostgreSQL |
+| Tests / CI | none | 118 tests, 95% coverage, GitHub Actions on PostgreSQL |
 | UI | Mixed templates | Single design system, dark mode, 360px responsive, accessibility pass (Lighthouse 100) |
 
 ## Roadmap
@@ -230,10 +244,14 @@ The original version was a working prototype. v2 is a ground-up rebuild on the s
 
 ## Team & credits
 
-ClinicMS started as a team project during the **InternPro software development internship (Jul–Sep 2025)**.
+ClinicMS started as a team project during the **InternPro software development internship (Jul–Sep 2025)**. Original team:
 
-- **Himanshu Kumar** ([@Himanshu-86](https://github.com/Himanshu-86)): original repository and v1 implementation. The full commit history is preserved in this repo.
-- **Arjun Kadam** ([@arjunkadampatil](https://github.com/arjunkadampatil)): InternPro team member; v2 rebuild in this repository (everything under "What changed in v2").
+- **Arjun Kadam** ([@arjunkadampatil](https://github.com/arjunkadampatil))
+- **Himanshu Kumar** ([@Himanshu-86](https://github.com/Himanshu-86)): hosted the original repository; its full commit history is preserved here.
+- **Puneet Kumar**
+- **Dhanalaxmi**
+
+**This version (v2)** was rebuilt by Arjun Kadam: everything listed under "What changed in v2".
 
 ## License
 

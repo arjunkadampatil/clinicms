@@ -1,9 +1,16 @@
+import hmac
 from datetime import timedelta
+from io import StringIO
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core.management import call_command
 from django.db.models import Count, Q
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
 
 from appointments.models import Appointment
 from billing.models import Invoice
@@ -210,3 +217,17 @@ def error_403(request, exception=None):
 
 def error_404(request, exception=None):
     return render(request, "errors/404.html", status=404)
+
+
+@never_cache
+@require_GET
+def cron_reseed(request):
+    """Rebuild the demo data so "today" always has a live-looking queue. Called daily by Vercel Cron."""
+    if not settings.DEMO_MODE or not settings.CRON_SECRET:
+        raise Http404
+    supplied = request.headers.get("Authorization", "")
+    if not hmac.compare_digest(supplied.encode(), f"Bearer {settings.CRON_SECRET}".encode()):
+        return JsonResponse({"detail": "Unauthorized"}, status=401)
+    output = StringIO()
+    call_command("seed_demo", reset=True, stdout=output)
+    return JsonResponse({"ok": True, "detail": output.getvalue().strip()})

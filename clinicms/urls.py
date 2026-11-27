@@ -11,6 +11,7 @@ handler404 = "core.views.error_404"
 urlpatterns = [
     path("", core_views.landing, name="landing"),
     path("dashboard/", core_views.dashboard, name="dashboard"),
+    path("cron/reseed/", core_views.cron_reseed, name="cron_reseed"),
     path("login/", user_views.ClinicLoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("signup/", user_views.signup, name="signup"),

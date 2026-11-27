@@ -29,12 +29,16 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
-RENDER_HOST = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
-if RENDER_HOST:
-    ALLOWED_HOSTS.append(RENDER_HOST)
-    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
+for platform_host in ("RENDER_EXTERNAL_HOSTNAME", "VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL"):
+    host = os.environ.get(platform_host)
+    if host:
+        ALLOWED_HOSTS.append(host)
+        CSRF_TRUSTED_ORIGINS.append(f"https://{host}")
 
 DEMO_MODE = env_bool("DEMO_MODE", True)
+
+# Shared secret for the scheduled demo reset (Vercel Cron sends it as a Bearer token).
+CRON_SECRET = os.environ.get("CRON_SECRET", "")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

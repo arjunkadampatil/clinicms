@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% load clinic humanize %}
+
+{% block title %}Clinic management, simplified{% endblock %}
+
+{% block body %}
+<header class="sticky top-0 z-20 border-b border-slate-200/70 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
+  <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <a href="{% url 'landing' %}" class="flex items-center gap-2.5">
+      <span class="flex h-9 w-9 items-center justify-center rounded-card bg-primary-600 text-white">{% icon "heart-pulse" %}</span>
+      <span class="font-display text-lg font-bold text-slate-900 dark:text-white">ClinicMS</span>
+    </a>
+    <nav class="flex items-center gap-1 sm:gap-2" aria-label="Primary">
+      <a href="#features" class="btn btn-ghost hidden md:inline-flex">Features</a>
+      <a href="#roles" class="btn btn-ghost hidden md:inline-flex">Roles</a>
+      <a href="{% url 'swagger' %}" class="btn btn-ghost hidden md:inline-flex">API</a>
+      <button type="button" class="btn btn-ghost p-2" data-theme-toggle aria-label="Toggle dark mode">
+        <span class="dark:hidden">{% icon "moon" %}</span><span class="hidden dark:inline">{% icon "sun" %}</span>
+      </button>
+      {% if user.is_authenticated %}
+        <a href="{% url 'dashboard' %}" class="btn btn-primary">Dashboard</a>
+      {% else %}
+        <a href="{% url 'login' %}" class="btn btn-secondary">Sign in</a>
+        <a href="{% url 'signup' %}" class="btn btn-primary hidden sm:inline-flex">Get started</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="relative overflow-hidden">
+    <div class="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_70%_-10%,rgb(79_70_229/0.14),transparent),radial-gradient(40rem_24rem_at_10%_10%,rgb(6_182_212/0.12),transparent)]"></div>
+    <div class="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
+      <div>
+        <span class="badge badge-indigo">{% icon "activity" "h-3.5 w-3.5" %} Built for small clinics</span>
+        <h1 class="mt-5 text-4xl leading-tight font-extrabold tracking-tight sm:text-5xl">
+          Appointments, consults and billing — <span class="bg-linear-to-r from-primary-600 to-accent-500 bg-clip-text text-transparent">in one calm place.</span>
+        </h1>
+        <p class="mt-5 max-w-xl text-lg text-slate-600 dark:text-slate-400">
+          Conflict-free booking against real doctor availability, a front-desk queue, digital prescriptions and automatic invoices — with a dashboard for every role.
+        </p>
+        <div class="mt-8 flex flex-col gap-3 sm:flex-row">
+          <a href="{% url 'login' %}" class="btn btn-primary px-6 py-3 text-base">Try the live demo {% icon "arrow-right" "h-4 w-4" %}</a>
+          <a href="{% url 'swagger' %}" class="btn btn-secondary px-6 py-3 text-base">{% icon "code" "h-4 w-4" %} Explore the API</a>
+        </div>
+        <p class="mt-4 text-sm text-slate-500 dark:text-slate-400">No sign-up needed — one-click demo logins for every role.</p>
+      </div>
+
+      <div class="card p-5 shadow-lift" aria-hidden="true">
+        <div class="flex items-center justify-between">
+          <p class="font-display font-semibold text-slate-900 dark:text-white">Today's queue</p>
+          <span class="badge badge-cyan">Live</span>
+        </div>
+        <ul class="mt-4 space-y-3">
+          {% for initials, name, meta, status, label in preview %}
+          <li class="flex items-center gap-3 rounded-card border border-slate-100 p-3 dark:border-slate-800">
+            <span class="avatar h-9 w-9 text-xs">{{ initials }}</span>
+            <div class="flex-1">
+              <p class="text-sm font-medium text-slate-900 dark:text-white">{{ name }}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">{{ meta }}</p>
+            </div>
+            <span class="badge {% if status == 'completed' %}badge-green{% elif status == 'checked_in' %}badge-cyan{% else %}badge-indigo{% endif %}">{{ label }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    <div class="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+      <dl class="grid grid-cols-3 gap-4 rounded-card border border-slate-200 bg-white p-6 text-center shadow-soft dark:border-slate-800 dark:bg-slate-900">
+        <div><dt class="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Doctors</dt><dd class="font-display text-2xl font-bold text-slate-900 sm:text-3xl dark:text-white">{{ stats.doctors }}</dd></div>
+        <div><dt class="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Patients</dt><dd class="font-display text-2xl font-bold text-slate-900 sm:text-3xl dark:text-white">{{ stats.patients|intcomma }}</dd></div>
+        <div><dt class="text-xs text-slate-500 sm:text-sm dark:text-slate-400">Consultations</dt><dd class="font-display text-2xl font-bold text-slate-900 sm:text-3xl dark:text-white">{{ stats.appointments|intcomma }}</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="features" class="border-t border-slate-200 bg-white py-16 dark:border-slate-800 dark:bg-slate-900/40 lg:py-24">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <h2 class="text-3xl font-bold tracking-tight">Everything a clinic day needs</h2>
+      <p class="mt-3 max-w-2xl text-slate-600 dark:text-slate-400">From the first booking to the paid invoice, every step is tracked and permission-checked.</p>
+      <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {% for ic, title, text in features %}
+        <div class="card p-6">
+          <span class="flex h-10 w-10 items-center justify-center rounded-card bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300">{% icon ic %}</span>
+          <h3 class="mt-4 font-semibold">{{ title }}</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ text }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section id="roles" class="py-16 lg:py-24">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6">
+      <h2 class="text-3xl font-bold tracking-tight">One app, four workspaces</h2>
+      <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {% for name, text in roles %}
+        <div class="card p-6">
+          <h3 class="text-lg">{{ name }}</h3>
+          <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ text }}</p>
+        </div>
+        {% endfor %}
+      </div>
+      {% if doctors %}
+      <h3 class="mt-16 text-xl font-bold">Meet the doctors</h3>
+      <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {% for d in doctors %}
+        <li class="card flex items-center gap-3 p-4">
+          <span class="avatar h-11 w-11 text-sm">{{ d.initials }}</span>
+          <div><p class="font-medium text-slate-900 dark:text-white">{{ d }}</p><p class="text-sm text-slate-500 dark:text-slate-400">{{ d.specialization }}</p></div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </section>
+</main>
+
+<footer class="border-t border-slate-200 py-8 dark:border-slate-800">
+  <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-sm text-slate-500 sm:flex-row sm:px-6 dark:text-slate-400">
+    <p>© {% now "Y" %} ClinicMS · Demo data only — not for real patient records.</p>
+    <a href="https://github.com/arjunkadampatil/clinicms" class="link">Source on GitHub</a>
+  </div>
+</footer>
+{% endblock %}

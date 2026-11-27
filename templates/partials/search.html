@@ -1,0 +1,6 @@
+{% load clinic %}
+<label class="relative block min-w-0 flex-1 sm:max-w-xs">
+  <span class="sr-only">{{ label|default:"Search" }}</span>
+  <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">{% icon "search" "h-4 w-4" %}</span>
+  <input type="search" name="q" value="{{ query }}" placeholder="{{ placeholder|default:'Search…' }}" class="input pl-9">
+</label>

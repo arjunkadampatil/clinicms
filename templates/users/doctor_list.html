@@ -1,0 +1,39 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}Doctors{% endblock %}
+{% block page_title %}Our doctors{% endblock %}
+
+{% block content %}
+<form method="get" class="mb-6 flex flex-col gap-3 sm:flex-row" role="search">
+  {% include "partials/search.html" with placeholder="Name or speciality" label="Search doctors" %}
+  <button class="btn btn-secondary">Search</button>
+  {% if query %}<a href="{% url 'doctor_list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+</form>
+
+{% if doctors %}
+<ul class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+  {% for d in doctors %}
+  <li class="card flex flex-col p-5">
+    <div class="flex items-center gap-4">
+      <span class="avatar h-14 w-14 text-lg">{{ d.initials }}</span>
+      <div class="min-w-0">
+        <h2 class="truncate font-display font-semibold">{{ d }}</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">{{ d.specialization|default:"General" }}</p>
+      </div>
+    </div>
+    <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+      <div><dt class="text-slate-500 dark:text-slate-400">Fee</dt><dd class="font-semibold text-slate-900 dark:text-white">{{ d.consultation_fee|money }}</dd></div>
+      <div><dt class="text-slate-500 dark:text-slate-400">Days</dt>
+        <dd class="text-slate-700 dark:text-slate-300">{% regroup d.availabilities.all by get_weekday_display as days %}{% for day in days %}{{ day.grouper|slice:":3" }}{% if not forloop.last %}, {% endif %}{% empty %}Not set{% endfor %}</dd></div>
+    </dl>
+    {% if primary_role != "doctor" %}
+    <a href="{% url 'appointments:book' %}?doctor={{ d.pk }}" class="btn btn-primary mt-5">{% icon "calendar-plus" "h-4 w-4" %} Book with {{ d.first_name }}</a>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="card">{% include "partials/empty.html" with icon="stethoscope" title="No doctors found" text="Try another name or speciality." %}</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}My health{% endblock %}
+{% block page_title %}Hi {{ user.first_name|default:user.username }} 👋{% endblock %}
+{% block header_actions %}
+  <a href="{% url 'appointments:book' %}" class="btn btn-primary">{% icon "plus" "h-4 w-4" %}<span class="sr-only sm:not-sr-only">Book appointment</span></a>
+{% endblock %}
+
+{% block content %}
+{% if next_appointment %}
+<section class="card overflow-hidden" aria-labelledby="next-title">
+  <div class="flex flex-col gap-5 bg-linear-to-br from-primary-600 to-accent-600 p-6 text-white sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <p id="next-title" class="text-sm font-medium text-primary-100">Your next appointment</p>
+      <p class="mt-1 font-display text-2xl font-bold">{{ next_appointment.start|date:"l, j F" }} · {{ next_appointment.start|time:"h:i A" }}</p>
+      <p class="mt-1 text-primary-50">{{ next_appointment.doctor }} · {{ next_appointment.doctor.specialization }}</p>
+    </div>
+    <a href="{% url 'appointments:detail' next_appointment.pk %}" class="btn bg-white text-primary-700 hover:bg-primary-50">View details {% icon "arrow-right" "h-4 w-4" %}</a>
+  </div>
+</section>
+{% else %}
+<section class="card p-6">
+  {% include "partials/empty.html" with icon="calendar-plus" title="No upcoming appointments" text="Pick a doctor and a free slot — it takes under a minute." action_url="/appointments/book/" action_label="Book appointment" %}
+</section>
+{% endif %}
+
+<div class="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+  {% for kpi in kpis %}{% include "partials/kpi.html" %}{% endfor %}
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+  <section class="card" aria-labelledby="rx-title">
+    <div class="card-header">
+      <h2 id="rx-title" class="card-title">Recent prescriptions</h2>
+      <a href="{% url 'prescriptions:list' %}" class="link text-sm">All</a>
+    </div>
+    <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+      {% for p in prescriptions %}
+      <li class="flex items-center gap-3 px-5 py-3">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-card bg-accent-50 text-accent-700 dark:bg-accent-500/10 dark:text-accent-400">{% icon "pill" "h-4 w-4" %}</span>
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-sm font-medium text-slate-900 dark:text-white">{{ p.diagnosis }}</p>
+          <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ p.appointment.doctor }} · {{ p.created_at|date:"j M Y" }} · {{ p.items.all|length }} medicine{{ p.items.all|length|pluralize }}</p>
+        </div>
+        <a href="{% url 'prescriptions:pdf' p.pk %}?download=1" class="btn btn-ghost p-2" aria-label="Download prescription PDF for {{ p.diagnosis }}">{% icon "download" "h-4 w-4" %}</a>
+      </li>
+      {% empty %}
+      <li>{% include "partials/empty.html" with icon="pill" title="No prescriptions yet" text="They appear here after your first consultation." %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="inv-title">
+    <div class="card-header">
+      <h2 id="inv-title" class="card-title">Invoices</h2>
+      <a href="{% url 'billing:list' %}" class="link text-sm">All</a>
+    </div>
+    <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+      {% for inv in invoices %}
+      <li>
+        <a href="{% url 'billing:detail' inv.pk %}" class="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-slate-900 dark:text-white">{{ inv.number }}</p>
+            <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ inv.appointment.doctor }} · {{ inv.issued_at|date:"j M Y" }}</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-sm font-semibold text-slate-900 tabular-nums dark:text-white">{{ inv.total|money }}</span>
+            {% status_badge inv %}
+          </div>
+        </a>
+      </li>
+      {% empty %}
+      <li>{% include "partials/empty.html" with icon="receipt" title="No invoices yet" %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

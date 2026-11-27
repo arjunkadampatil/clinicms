@@ -1,0 +1,118 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}Appointment #{{ a.pk }}{% endblock %}
+{% block page_title %}Appointment #{{ a.pk }}{% endblock %}
+
+{% block content %}
+<a href="{% url 'appointments:list' %}" class="link mb-4 inline-flex items-center gap-1 text-sm">{% icon "chevron-left" "h-4 w-4" %} All appointments</a>
+
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+  <div class="space-y-6 lg:col-span-2">
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">{{ a.start|date:"l, j F Y" }}</h2>
+          <p class="text-sm text-slate-500 tabular-nums dark:text-slate-400">{{ a.start|time:"h:i A" }} – {{ a.end|time:"h:i A" }} · {{ a.get_appointment_type_display }}</p>
+        </div>
+        {% status_badge a %}
+      </div>
+      <dl class="grid gap-x-6 gap-y-4 p-5 text-sm sm:grid-cols-2">
+        <div>
+          <dt class="text-slate-500 dark:text-slate-400">Patient</dt>
+          <dd class="mt-1 font-medium text-slate-900 dark:text-white">
+            {% if primary_role != "patient" %}<a class="link" href="{% url 'patient_detail' a.patient.pk %}">{{ a.patient.get_full_name|default:a.patient.username }}</a>{% else %}{{ a.patient.get_full_name }}{% endif %}
+            {% if a.patient.age %}<span class="font-normal text-slate-500 dark:text-slate-400">· {{ a.patient.age }} y{% if a.patient.gender %} · {{ a.patient.get_gender_display }}{% endif %}</span>{% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-slate-500 dark:text-slate-400">Doctor</dt>
+          <dd class="mt-1 font-medium text-slate-900 dark:text-white">{{ a.doctor }} <span class="font-normal text-slate-500 dark:text-slate-400">· {{ a.doctor.specialization }}</span></dd>
+        </div>
+        <div class="sm:col-span-2">
+          <dt class="text-slate-500 dark:text-slate-400">Reason for visit</dt>
+          <dd class="mt-1 text-slate-800 dark:text-slate-200">{{ a.reason|default:"Not provided" }}</dd>
+        </div>
+        {% if a.notes and primary_role != "patient" %}
+        <div class="sm:col-span-2">
+          <dt class="text-slate-500 dark:text-slate-400">Clinical notes</dt>
+          <dd class="mt-1 whitespace-pre-line text-slate-800 dark:text-slate-200">{{ a.notes }}</dd>
+        </div>
+        {% endif %}
+      </dl>
+    </section>
+
+    {% if prescription %}
+    <section class="card" aria-labelledby="rx-title">
+      <div class="card-header">
+        <div>
+          <h2 id="rx-title" class="card-title">Prescription</h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400">{{ prescription.diagnosis }}</p>
+        </div>
+        <a href="{% url 'prescriptions:pdf' prescription.pk %}?download=1" class="btn btn-secondary btn-sm">{% icon "download" "h-4 w-4" %} PDF</a>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead><tr><th scope="col">Medicine</th><th scope="col">Dosage</th><th scope="col">Days</th><th scope="col" class="text-right">Qty</th></tr></thead>
+          <tbody>
+            {% for item in prescription.items.all %}
+            <tr>
+              <td class="font-medium text-slate-900 dark:text-white">{{ item.medicine }}{% if item.instructions %}<span class="block text-xs font-normal text-slate-500 dark:text-slate-400">{{ item.instructions }}</span>{% endif %}</td>
+              <td class="whitespace-nowrap">{{ item.frequency }} <span class="text-xs text-slate-500 dark:text-slate-400">({{ item.get_frequency_display }})</span></td>
+              <td class="tabular-nums">{{ item.duration_days }}</td>
+              <td class="text-right tabular-nums">{{ item.quantity }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-slate-500 dark:text-slate-400">No medicines prescribed.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if prescription.advice or prescription.follow_up_in_days %}
+      <div class="border-t border-slate-100 p-5 text-sm dark:border-slate-800">
+        {% if prescription.advice %}<p><span class="font-medium text-slate-900 dark:text-white">Advice:</span> {{ prescription.advice }}</p>{% endif %}
+        {% if prescription.follow_up_in_days %}<p class="mt-1"><span class="font-medium text-slate-900 dark:text-white">Follow-up:</span> in {{ prescription.follow_up_in_days }} days</p>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="space-y-6">
+    <section class="card p-5" aria-labelledby="actions-title">
+      <h2 id="actions-title" class="card-title">Actions</h2>
+      <div class="mt-4 flex flex-col gap-2">
+        {% if "checked_in" in actions %}
+        <form method="post" action="{% url 'appointments:change_status' a.pk 'check-in' %}">{% csrf_token %}
+          <button class="btn btn-accent w-full">{% icon "check" "h-4 w-4" %} Check patient in</button>
+        </form>
+        {% endif %}
+        {% if "completed" in actions %}
+          <a href="{% url 'prescriptions:consult' a.pk %}" class="btn btn-primary w-full">{% icon "stethoscope" "h-4 w-4" %} Start consultation</a>
+        {% endif %}
+        {% if invoice %}
+          <a href="{% url 'billing:detail' invoice.pk %}" class="btn btn-secondary w-full">{% icon "receipt" "h-4 w-4" %} Invoice {{ invoice.number }}</a>
+        {% endif %}
+        {% if "cancelled" in actions %}
+        <form method="post" action="{% url 'appointments:change_status' a.pk 'cancel' %}" data-confirm="Cancel this appointment? The slot will be released.">{% csrf_token %}
+          <button class="btn btn-danger w-full">{% icon "x" "h-4 w-4" %} Cancel appointment</button>
+        </form>
+        {% endif %}
+        {% if not actions and not invoice %}
+          <p class="text-sm text-slate-500 dark:text-slate-400">No actions available for this appointment.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card p-5" aria-labelledby="timeline-title">
+      <h2 id="timeline-title" class="card-title">Timeline</h2>
+      <ol class="mt-4 space-y-4 border-l border-slate-200 pl-4 text-sm dark:border-slate-700">
+        <li><p class="font-medium text-slate-900 dark:text-white">Booked</p><p class="text-xs text-slate-500 dark:text-slate-400">{{ a.created_at|date:"j M Y, h:i A" }}{% if a.booked_by and a.booked_by != a.patient %} · by {{ a.booked_by.display_name }}{% endif %}</p></li>
+        {% if a.checked_in_at %}<li><p class="font-medium text-slate-900 dark:text-white">Checked in</p><p class="text-xs text-slate-500 dark:text-slate-400">{{ a.checked_in_at|date:"j M Y, h:i A" }}</p></li>{% endif %}
+        {% if a.completed_at %}<li><p class="font-medium text-slate-900 dark:text-white">Completed</p><p class="text-xs text-slate-500 dark:text-slate-400">{{ a.completed_at|date:"j M Y, h:i A" }}</p></li>{% endif %}
+        {% if a.cancelled_at %}<li><p class="font-medium text-slate-900 dark:text-white">Cancelled</p><p class="text-xs text-slate-500 dark:text-slate-400">{{ a.cancelled_at|date:"j M Y, h:i A" }}</p></li>{% endif %}
+      </ol>
+    </section>
+  </aside>
+</div>
+{% endblock %}

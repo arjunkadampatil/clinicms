@@ -1,0 +1,91 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}{{ patient.get_full_name }}{% endblock %}
+{% block page_title %}{{ patient.get_full_name|default:patient.username }}{% endblock %}
+{% block header_actions %}
+  {% if primary_role == "admin" or primary_role == "receptionist" %}
+  <a href="{% url 'appointments:book' %}?patient={{ patient.pk }}" class="btn btn-primary">{% icon "calendar-plus" "h-4 w-4" %}<span class="sr-only sm:not-sr-only">Book for patient</span></a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+  <section class="card h-fit p-5" aria-labelledby="profile-title">
+    <div class="flex items-center gap-4">
+      <span class="avatar h-14 w-14 text-lg">{{ patient.initials }}</span>
+      <div>
+        <h2 id="profile-title" class="font-display text-lg font-semibold">{{ patient.get_full_name }}</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">@{{ patient.username }}</p>
+      </div>
+    </div>
+    <dl class="mt-5 space-y-3 text-sm">
+      <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Age</dt><dd>{{ patient.age|default:"—" }}</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Gender</dt><dd>{{ patient.get_gender_display|default:"—" }}</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Blood group</dt><dd>{{ patient.blood_group|default:"—" }}</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Phone</dt><dd>{{ patient.phone|default:"—" }}</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Email</dt><dd class="truncate">{{ patient.email|default:"—" }}</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Address</dt><dd class="text-right">{{ patient.address|default:"—" }}</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Registered</dt><dd>{{ patient.date_joined|date:"j M Y" }}</dd></div>
+    </dl>
+  </section>
+
+  <div class="space-y-6 lg:col-span-2">
+    <section class="card" aria-labelledby="visits-title">
+      <div class="card-header"><h2 id="visits-title" class="card-title">Visit history</h2></div>
+      {% if appointments %}
+      <div class="overflow-x-auto">
+        <table class="table">
+          <thead><tr><th scope="col">Date</th><th scope="col">Doctor</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
+          <tbody>
+          {% for a in appointments %}
+            <tr>
+              <td class="whitespace-nowrap">{{ a.start|date:"j M Y, h:i A" }}</td>
+              <td>{{ a.doctor }}</td>
+              <td>{% status_badge a %}</td>
+              <td class="text-right"><a class="btn btn-ghost btn-sm" href="{% url 'appointments:detail' a.pk %}" aria-label="Open appointment {{ a.pk }}">{% icon "chevron-right" "h-4 w-4" %}</a></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {% include "partials/empty.html" with icon="calendar" title="No visits yet" %}
+      {% endif %}
+    </section>
+
+    <section class="card" aria-labelledby="rx-title">
+      <div class="card-header"><h2 id="rx-title" class="card-title">Prescriptions</h2></div>
+      <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for p in prescriptions %}
+        <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+          <div class="min-w-0">
+            <p class="font-medium text-slate-900 dark:text-white">{{ p.diagnosis }}</p>
+            <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ p.created_at|date:"j M Y" }} · {% for i in p.items.all %}{{ i.medicine.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+          </div>
+          <a href="{% url 'prescriptions:pdf' p.pk %}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">PDF</a>
+        </li>
+        {% empty %}
+        <li>{% include "partials/empty.html" with icon="pill" title="No prescriptions" %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    {% if invoices is not None %}
+    <section class="card" aria-labelledby="inv-title">
+      <div class="card-header"><h2 id="inv-title" class="card-title">Invoices</h2></div>
+      <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for inv in invoices|slice:":10" %}
+        <li><a href="{% url 'billing:detail' inv.pk %}" class="flex items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          <span class="font-medium text-slate-900 dark:text-white">{{ inv.number }}</span>
+          <span class="flex items-center gap-3"><span class="tabular-nums">{{ inv.total|money }}</span>{% status_badge inv %}</span>
+        </a></li>
+        {% empty %}
+        <li>{% include "partials/empty.html" with icon="receipt" title="No invoices" %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load clinic %}
+{% block body %}
+<div class="flex min-h-full">
+  <div class="relative hidden w-[44%] overflow-hidden bg-linear-to-br from-primary-700 via-primary-600 to-accent-700 lg:flex lg:flex-col lg:justify-between lg:p-12">
+    <a href="{% url 'landing' %}" class="flex items-center gap-2.5 text-white">
+      <span class="flex h-10 w-10 items-center justify-center rounded-card bg-white/15">{% icon "heart-pulse" %}</span>
+      <span class="font-display text-xl font-bold">ClinicMS</span>
+    </a>
+    <div>
+      <p class="font-display text-3xl leading-snug font-bold text-white">From the first booking to the paid invoice — one calm workflow.</p>
+      <p class="mt-4 text-primary-100">Appointments · Consultations · Prescriptions · Billing</p>
+    </div>
+    <p class="text-sm text-primary-100">Demo environment — all data is fictional.</p>
+  </div>
+  <main id="main" class="relative flex flex-1 flex-col justify-center px-4 py-10 sm:px-8">
+    <div class="absolute top-4 right-4">
+      <button type="button" class="btn btn-ghost p-2" data-theme-toggle aria-label="Toggle dark mode"><span class="dark:hidden">{% icon "moon" %}</span><span class="hidden dark:inline">{% icon "sun" %}</span></button>
+    </div>
+    <div class="mx-auto w-full max-w-md">
+      <a href="{% url 'landing' %}" class="mb-8 flex items-center gap-2 lg:hidden">
+        <span class="flex h-9 w-9 items-center justify-center rounded-card bg-primary-600 text-white">{% icon "heart-pulse" %}</span>
+        <span class="font-display text-lg font-bold text-slate-900 dark:text-white">ClinicMS</span>
+      </a>
+      {% block auth_content %}{% endblock %}
+    </div>
+  </main>
+</div>
+{% endblock %}

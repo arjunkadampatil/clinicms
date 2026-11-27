@@ -1,0 +1,54 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}Patients{% endblock %}
+{% block page_title %}Patients{% endblock %}
+{% block header_actions %}
+  {% if primary_role == "admin" or primary_role == "receptionist" %}
+  <a href="{% url 'patient_create' %}" class="btn btn-primary">{% icon "user-plus" "h-4 w-4" %}<span class="sr-only sm:not-sr-only">Register patient</span></a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <form method="get" class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row dark:border-slate-800" role="search">
+    {% include "partials/search.html" with placeholder="Name, phone or email" label="Search patients" %}
+    <button class="btn btn-secondary">Search</button>
+    {% if query %}<a href="{% url 'patient_list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+  </form>
+  {% if page.object_list %}
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead><tr>
+        <th scope="col">Patient</th>
+        <th scope="col" class="hidden md:table-cell">Phone</th>
+        <th scope="col" class="hidden sm:table-cell">Age</th>
+        <th scope="col" class="text-right">Visits</th>
+        <th scope="col" class="hidden lg:table-cell">Last visit</th>
+      </tr></thead>
+      <tbody>
+      {% for p in page %}
+        <tr>
+          <td>
+            <a href="{% url 'patient_detail' p.pk %}" class="flex items-center gap-3">
+              <span class="avatar h-9 w-9 text-xs">{{ p.initials }}</span>
+              <span><span class="block font-medium text-slate-900 hover:text-primary-600 dark:text-white">{{ p.get_full_name|default:p.username }}</span><span class="block text-xs text-slate-500 dark:text-slate-400">{{ p.email|default:"No email" }}</span></span>
+            </a>
+          </td>
+          <td class="hidden whitespace-nowrap md:table-cell">{{ p.phone|default:"—" }}</td>
+          <td class="hidden sm:table-cell">{{ p.age|default:"—" }}</td>
+          <td class="text-right tabular-nums">{{ p.visits }}</td>
+          <td class="hidden whitespace-nowrap text-slate-600 lg:table-cell dark:text-slate-400">{{ p.last_visit|date:"j M Y"|default:"—" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "partials/pagination.html" %}
+  {% elif query %}
+    {% include "partials/empty.html" with icon="search" title="No patients match" text="Check the spelling or search by phone number." %}
+  {% else %}
+    {% include "partials/empty.html" with icon="users" title="No patients yet" %}
+  {% endif %}
+</section>
+{% endblock %}

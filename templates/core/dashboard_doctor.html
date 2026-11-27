@@ -1,0 +1,75 @@
+{% extends "layouts/app.html" %}
+{% load static clinic %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Welcome back, {{ user.display_name }}{% endblock %}
+{% block header_actions %}
+  <a href="{% url 'appointments:calendar' %}" class="btn btn-secondary">{% icon "calendar" "h-4 w-4" %}<span class="sr-only sm:not-sr-only">Calendar</span></a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  {% for kpi in kpis %}{% include "partials/kpi.html" %}{% endfor %}
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+  <section class="card xl:col-span-2" aria-labelledby="schedule-title">
+    <div class="card-header">
+      <div>
+        <h2 id="schedule-title" class="card-title">Today's schedule</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Patients turn cyan once the front desk checks them in.</p>
+      </div>
+    </div>
+    {% if todays %}
+    <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+      {% for a in todays %}
+      <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 {% if a.status == 'checked_in' %}bg-accent-50/60 dark:bg-accent-500/5{% endif %}">
+        <span class="w-20 text-sm font-semibold text-slate-900 tabular-nums dark:text-white">{{ a.start|time:"h:i A" }}</span>
+        <div class="min-w-0 flex-1">
+          <a href="{% url 'appointments:detail' a.pk %}" class="font-medium text-slate-900 hover:text-primary-600 dark:text-white">{{ a.patient.get_full_name }}</a>
+          <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ a.get_appointment_type_display }}{% if a.reason %} · {{ a.reason }}{% endif %}</p>
+        </div>
+        {% status_badge a %}
+        {% if a.status == "checked_in" %}
+          <a href="{% url 'prescriptions:consult' a.pk %}" class="btn btn-primary btn-sm">Start consultation</a>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      {% include "partials/empty.html" with icon="calendar" title="No appointments today" text="Enjoy the quiet. Your upcoming bookings are on the right." %}
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="upcoming-title">
+    <div class="card-header"><h2 id="upcoming-title" class="card-title">Coming up</h2></div>
+    <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+      {% for a in upcoming %}
+      <li>
+        <a href="{% url 'appointments:detail' a.pk %}" class="flex items-center gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          <div class="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-card bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+            <span class="text-[10px] font-semibold uppercase">{{ a.start|date:"M" }}</span>
+            <span class="text-sm leading-none font-bold">{{ a.start|date:"j" }}</span>
+          </div>
+          <div class="min-w-0">
+            <p class="truncate text-sm font-medium text-slate-900 dark:text-white">{{ a.patient.get_full_name }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">{{ a.start|date:"D" }} · {{ a.start|time:"h:i A" }}</p>
+          </div>
+        </a>
+      </li>
+      {% empty %}
+      <li>{% include "partials/empty.html" with title="Nothing booked yet" %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<div class="mt-6">
+  {% include "partials/chart.html" with id="my-week" title="My appointments per week" subtitle="Last 8 weeks · excludes cancellations" kind="bar" unit="Appointments" data=appointments_chart %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}

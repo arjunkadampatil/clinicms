@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}Prescriptions{% endblock %}
+{% block page_title %}Prescriptions{% endblock %}
+
+{% block content %}
+<section class="card">
+  <form method="get" class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row dark:border-slate-800" role="search">
+    {% include "partials/search.html" with placeholder="Diagnosis, patient or medicine" label="Search prescriptions" %}
+    <button class="btn btn-secondary">Search</button>
+    {% if query %}<a href="{% url 'prescriptions:list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+  </form>
+  {% if page.object_list %}
+  <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+    {% for p in page %}
+    <li class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+      <span class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-card bg-accent-50 text-accent-700 sm:flex dark:bg-accent-500/10 dark:text-accent-400">{% icon "pill" "h-5 w-5" %}</span>
+      <div class="min-w-0 flex-1">
+        <a href="{% url 'appointments:detail' p.appointment.pk %}" class="font-medium text-slate-900 hover:text-primary-600 dark:text-white">{{ p.diagnosis }}</a>
+        <p class="text-sm text-slate-500 dark:text-slate-400">
+          {% if primary_role != "patient" %}{{ p.appointment.patient.get_full_name }} · {% endif %}{{ p.appointment.doctor }} · {{ p.created_at|date:"j M Y" }}
+        </p>
+        <p class="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{% for i in p.items.all %}{{ i.medicine.name }}{% if not forloop.last %}, {% endif %}{% empty %}No medicines{% endfor %}</p>
+      </div>
+      <div class="flex gap-2">
+        <a href="{% url 'prescriptions:pdf' p.pk %}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">View PDF</a>
+        <a href="{% url 'prescriptions:pdf' p.pk %}?download=1" class="btn btn-ghost btn-sm" aria-label="Download prescription {{ p.pk }}">{% icon "download" "h-4 w-4" %}</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% include "partials/pagination.html" %}
+  {% elif query %}
+    {% include "partials/empty.html" with icon="search" title="No matching prescriptions" text="Try a different diagnosis, patient or medicine." %}
+  {% else %}
+    {% include "partials/empty.html" with icon="pill" title="No prescriptions yet" text="Prescriptions are created when a doctor completes a consultation." %}
+  {% endif %}
+</section>
+{% endblock %}

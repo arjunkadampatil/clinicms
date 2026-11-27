@@ -1,0 +1,77 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}Appointments{% endblock %}
+{% block page_title %}Appointments{% endblock %}
+{% block header_actions %}
+  {% if primary_role != "doctor" %}
+  <a href="{% url 'appointments:book' %}" class="btn btn-primary">{% icon "plus" "h-4 w-4" %}<span class="sr-only sm:not-sr-only">Book</span></a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<section class="card">
+  <form method="get" class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:flex-wrap sm:items-center dark:border-slate-800" data-autosubmit role="search">
+    {% include "partials/search.html" with placeholder="Search patient, doctor or reason" label="Search appointments" %}
+    <label class="sr-only" for="f-status">Status</label>
+    <select id="f-status" name="status" class="input sm:w-40">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% if doctors %}
+    <label class="sr-only" for="f-doctor">Doctor</label>
+    <select id="f-doctor" name="doctor" class="input sm:w-48">
+      <option value="">All doctors</option>
+      {% for d in doctors %}<option value="{{ d.pk }}" {% if d.pk|stringformat:"s" == doctor_id %}selected{% endif %}>{{ d }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <label class="sr-only" for="f-date">Date</label>
+    <input id="f-date" type="date" name="date" value="{{ date|date:'Y-m-d' }}" class="input sm:w-44">
+    <button type="submit" class="btn btn-secondary">Filter</button>
+    {% if query or status or date or doctor_id %}<a href="{% url 'appointments:list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+  </form>
+
+  {% if page.object_list %}
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">#</th>
+          <th scope="col">Date &amp; time</th>
+          {% if primary_role != "patient" %}<th scope="col">Patient</th>{% endif %}
+          {% if primary_role != "doctor" %}<th scope="col" class="hidden md:table-cell">Doctor</th>{% endif %}
+          <th scope="col" class="hidden lg:table-cell">Type</th>
+          <th scope="col">Status</th>
+          <th scope="col"><span class="sr-only">Open</span></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for a in page %}
+        <tr>
+          <td class="text-slate-400 tabular-nums">{{ a.pk }}</td>
+          <td class="whitespace-nowrap">
+            <span class="font-medium text-slate-900 dark:text-white">{{ a.start|date:"D, j M Y" }}</span>
+            <span class="block text-xs text-slate-500 tabular-nums dark:text-slate-400">{{ a.start|time:"h:i A" }}</span>
+          </td>
+          {% if primary_role != "patient" %}<td class="font-medium text-slate-900 dark:text-white">{{ a.patient.get_full_name|default:a.patient.username }}</td>{% endif %}
+          {% if primary_role != "doctor" %}<td class="hidden text-slate-600 md:table-cell dark:text-slate-400">{{ a.doctor }}</td>{% endif %}
+          <td class="hidden text-slate-600 lg:table-cell dark:text-slate-400">{{ a.get_appointment_type_display }}</td>
+          <td>{% status_badge a %}</td>
+          <td class="text-right"><a href="{% url 'appointments:detail' a.pk %}" class="btn btn-ghost btn-sm" aria-label="Open appointment {{ a.pk }}">{% icon "chevron-right" "h-4 w-4" %}</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "partials/pagination.html" %}
+  {% else %}
+    {% if query or status or date or doctor_id %}
+      {% include "partials/empty.html" with icon="search" title="No matching appointments" text="Try a different search or clear the filters." %}
+    {% elif primary_role == "doctor" %}
+      {% include "partials/empty.html" with icon="calendar" title="No appointments yet" text="Patients will appear here once they book a slot in your availability." %}
+    {% else %}
+      {% include "partials/empty.html" with icon="calendar" title="No appointments yet" text="Book a slot with any doctor in a few clicks." action_url="/appointments/book/" action_label="Book appointment" %}
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

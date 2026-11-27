@@ -1,0 +1,108 @@
+{% extends "layouts/app.html" %}
+{% load static clinic humanize %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Welcome back, {{ user.first_name|default:user.username }}{% endblock %}
+{% block header_actions %}
+  <a href="{% url 'patient_create' %}" class="btn btn-secondary hidden sm:inline-flex">{% icon "user-plus" "h-4 w-4" %} New patient</a>
+  <a href="{% url 'appointments:book' %}" class="btn btn-primary">{% icon "plus" "h-4 w-4" %}<span class="sr-only sm:not-sr-only">Book</span></a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+  {% for kpi in kpis %}{% include "partials/kpi.html" %}{% endfor %}
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+  {% include "partials/chart.html" with id="appts-week" title="Appointments per week" subtitle="Last 8 weeks · excludes cancellations" kind="bar" unit="Appointments" data=appointments_chart %}
+  {% include "partials/chart.html" with id="revenue-week" title="Revenue trend" subtitle="Paid invoices per week · last 8 weeks" kind="line" unit="Revenue" data=revenue_chart %}
+</div>
+
+<div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+  <section class="card xl:col-span-2" aria-labelledby="queue-title">
+    <div class="card-header">
+      <div>
+        <h2 id="queue-title" class="card-title">Today's queue</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">{% now "l, j F" %} · waiting, upcoming and awaiting payment</p>
+      </div>
+      <a href="{% url 'appointments:list' %}?date={% now 'Y-m-d' %}" class="link text-sm whitespace-nowrap">All {{ todays_total }}</a>
+    </div>
+    {% if queue %}
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th scope="col">Time</th><th scope="col">Patient</th><th scope="col" class="hidden md:table-cell">Doctor</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+        {% for a in queue %}
+          <tr>
+            <td class="font-medium whitespace-nowrap text-slate-900 tabular-nums dark:text-white">{{ a.start|time:"h:i A" }}</td>
+            <td><a href="{% url 'appointments:detail' a.pk %}" class="font-medium text-slate-900 hover:text-primary-600 dark:text-white">{{ a.patient.get_full_name }}</a></td>
+            <td class="hidden text-slate-500 md:table-cell dark:text-slate-400">{{ a.doctor }}</td>
+            <td>{% status_badge a %}</td>
+            <td class="text-right">
+              {% if a.status == "booked" %}
+              <form method="post" action="{% url 'appointments:change_status' a.pk 'check-in' %}">
+                {% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+                <button class="btn btn-secondary btn-sm">Check in</button>
+              </form>
+              {% elif a.status == "completed" and a.invoice and a.invoice.status == "unpaid" %}
+                <a href="{% url 'billing:detail' a.invoice.pk %}" class="btn btn-accent btn-sm">Collect</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {% include "partials/empty.html" with icon="calendar" title="Queue is clear" text="Nobody is waiting and every visit today is settled. Walk-ins can be booked into any free slot." action_url="/appointments/book/" action_label="Book appointment" %}
+    {% endif %}
+  </section>
+
+  <div class="space-y-6">
+    <section class="card" aria-labelledby="load-title">
+      <div class="card-header"><h2 id="load-title" class="card-title">Doctors today</h2></div>
+      <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for d in doctor_load %}
+        <li class="flex items-center gap-3 px-5 py-3">
+          <span class="avatar h-9 w-9 text-xs">{{ d.initials }}</span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate text-sm font-medium text-slate-900 dark:text-white">{{ d }}</p>
+            <p class="truncate text-xs text-slate-500 dark:text-slate-400">{{ d.specialization }}</p>
+          </div>
+          <span class="text-sm font-semibold text-slate-700 tabular-nums dark:text-slate-200">{{ d.today_count }}</span>
+        </li>
+        {% empty %}
+        <li>{% include "partials/empty.html" with icon="stethoscope" title="No doctors yet" %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="unpaid-title">
+      <div class="card-header">
+        <h2 id="unpaid-title" class="card-title">Awaiting payment</h2>
+        <a href="{% url 'billing:list' %}?status=unpaid" class="link text-sm">All</a>
+      </div>
+      <ul class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for inv in recent_unpaid %}
+        <li>
+          <a href="{% url 'billing:detail' inv.pk %}" class="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/40">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium text-slate-900 dark:text-white">{{ inv.appointment.patient.get_full_name }}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">{{ inv.number }} · {{ inv.issued_at|naturaltime }}</p>
+            </div>
+            <span class="text-sm font-semibold text-slate-900 tabular-nums dark:text-white">{{ inv.total|money }}</span>
+          </a>
+        </li>
+        {% empty %}
+        <li>{% include "partials/empty.html" with icon="check-circle" title="All settled" text="No unpaid invoices." %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+<script src="{% static 'js/charts.js' %}" defer></script>
+{% endblock %}

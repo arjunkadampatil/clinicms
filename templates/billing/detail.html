@@ -1,0 +1,61 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}{{ invoice.number }}{% endblock %}
+{% block page_title %}Invoice {{ invoice.number }}{% endblock %}
+{% block header_actions %}
+  <a href="{% url 'billing:pdf' invoice.pk %}?download=1" class="btn btn-secondary">{% icon "download" "h-4 w-4" %}<span class="sr-only sm:not-sr-only">Download PDF</span></a>
+{% endblock %}
+
+{% block content %}
+<a href="{% url 'billing:list' %}" class="link mb-4 inline-flex items-center gap-1 text-sm">{% icon "chevron-left" "h-4 w-4" %} All invoices</a>
+<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+  <section class="card lg:col-span-2">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">{{ invoice.appointment.patient.get_full_name }}</h2>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Issued {{ invoice.issued_at|date:"j M Y, h:i A" }} · <a class="link" href="{% url 'appointments:detail' invoice.appointment.pk %}">Appointment #{{ invoice.appointment.pk }}</a></p>
+      </div>
+      {% status_badge invoice %}
+    </div>
+    <div class="overflow-x-auto">
+      <table class="table">
+        <thead><tr><th scope="col">Item</th><th scope="col" class="text-right">Qty</th><th scope="col" class="text-right">Rate</th><th scope="col" class="text-right">Amount</th></tr></thead>
+        <tbody>
+          {% for item in invoice.items.all %}
+          <tr>
+            <td><span class="font-medium text-slate-900 dark:text-white">{{ item.description }}</span><span class="block text-xs text-slate-500 dark:text-slate-400">{{ item.get_kind_display }}</span></td>
+            <td class="text-right tabular-nums">{{ item.quantity }}</td>
+            <td class="text-right tabular-nums">₹{{ item.unit_price|floatformat:2 }}</td>
+            <td class="text-right font-medium tabular-nums">₹{{ item.line_total|floatformat:2 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <dl class="ml-auto max-w-xs space-y-2 border-t border-slate-100 p-5 text-sm dark:border-slate-800">
+      <div class="flex justify-between"><dt class="text-slate-500 dark:text-slate-400">Subtotal</dt><dd class="tabular-nums">₹{{ invoice.subtotal|floatformat:2 }}</dd></div>
+      {% if invoice.discount %}<div class="flex justify-between"><dt class="text-slate-500 dark:text-slate-400">Discount</dt><dd class="tabular-nums">− ₹{{ invoice.discount|floatformat:2 }}</dd></div>{% endif %}
+      <div class="flex justify-between border-t border-slate-100 pt-2 text-base font-semibold text-slate-900 dark:border-slate-800 dark:text-white"><dt>Total</dt><dd class="tabular-nums">₹{{ invoice.total|floatformat:2 }}</dd></div>
+    </dl>
+  </section>
+
+  <aside class="card h-fit p-5">
+    {% if invoice.status == "paid" %}
+      <div class="flex items-center gap-3 text-emerald-700 dark:text-emerald-400">{% icon "check-circle" "h-6 w-6" %}<p class="font-display font-semibold">Paid</p></div>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ invoice.get_payment_method_display }} · {{ invoice.paid_at|date:"j M Y, h:i A" }}</p>
+    {% elif form %}
+      <h2 class="card-title">Collect payment</h2>
+      <form method="post" action="{% url 'billing:pay' invoice.pk %}" class="mt-4 space-y-4">
+        {% csrf_token %}
+        {% include "partials/field.html" with field=form.payment_method %}
+        {% include "partials/field.html" with field=form.discount %}
+        <button class="btn btn-primary w-full">{% icon "wallet" "h-4 w-4" %} Mark as paid</button>
+      </form>
+    {% else %}
+      <div class="flex items-center gap-3 text-amber-700 dark:text-amber-300">{% icon "clock" "h-6 w-6" %}<p class="font-display font-semibold">Payment due</p></div>
+      <p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Please pay at the reception desk (cash, UPI or card).</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

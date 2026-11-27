@@ -1,0 +1,25 @@
+{% extends "layouts/app.html" %}
+{% block title %}Register patient{% endblock %}
+{% block page_title %}Register a walk-in patient{% endblock %}
+
+{% block content %}
+<form method="post" class="card mx-auto max-w-3xl space-y-5 p-5 sm:p-6" novalidate>
+  {% csrf_token %}
+  {% include "partials/form_errors.html" %}
+  <div class="grid gap-5 sm:grid-cols-2">
+    {% include "partials/field.html" with field=form.first_name %}
+    {% include "partials/field.html" with field=form.last_name %}
+    {% include "partials/field.html" with field=form.phone %}
+    {% include "partials/field.html" with field=form.email %}
+    {% include "partials/field.html" with field=form.date_of_birth %}
+    {% include "partials/field.html" with field=form.gender %}
+    {% include "partials/field.html" with field=form.blood_group %}
+    {% include "partials/field.html" with field=form.address %}
+  </div>
+  <p class="text-sm text-slate-500 dark:text-slate-400">A username is generated automatically. The patient can set a password later via “Forgot password”.</p>
+  <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end dark:border-slate-800">
+    <a href="{% url 'patient_list' %}" class="btn btn-secondary">Cancel</a>
+    <button class="btn btn-primary">Register &amp; book</button>
+  </div>
+</form>
+{% endblock %}

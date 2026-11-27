@@ -1,0 +1,46 @@
+{% load static clinic %}<!doctype html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ClinicMS{% endblock %} · ClinicMS</title>
+  <meta name="description" content="{% block description %}ClinicMS — appointments, consultations, prescriptions and billing for small clinics, with role-based dashboards for admins, doctors, receptionists and patients.{% endblock %}">
+  <meta name="theme-color" content="#4F46E5">
+  <script>
+    try {
+      var t = localStorage.getItem("theme");
+      if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        document.documentElement.classList.add("dark");
+      }
+    } catch (e) {}
+  </script>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"></noscript>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body class="h-full">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn btn-primary">Skip to content</a>
+
+  {% block body %}{% endblock %}
+
+  <div id="toasts" class="pointer-events-none fixed inset-x-0 top-4 z-50 flex flex-col items-center gap-2 px-4 sm:items-end sm:right-4 sm:left-auto" aria-live="polite" aria-atomic="false">
+    {% for message in messages %}
+      <div class="toast pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-card border bg-white p-4 shadow-lift dark:bg-slate-900
+        {% if message.level_tag == 'error' %}border-red-200 dark:border-red-900{% elif message.level_tag == 'success' %}border-emerald-200 dark:border-emerald-900{% else %}border-slate-200 dark:border-slate-700{% endif %}" role="status">
+        <span class="{% if message.level_tag == 'error' %}text-red-600 dark:text-red-400{% elif message.level_tag == 'success' %}text-emerald-600 dark:text-emerald-400{% else %}text-primary-600{% endif %}">
+          {% if message.level_tag == 'error' %}{% icon "alert" %}{% elif message.level_tag == 'success' %}{% icon "check-circle" %}{% else %}{% icon "info" %}{% endif %}
+        </span>
+        <p class="flex-1 text-sm text-slate-700 dark:text-slate-200">{{ message }}</p>
+        <button type="button" class="toast-close -m-1 rounded-md p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" aria-label="Dismiss notification">{% icon "x" "h-4 w-4" %}</button>
+      </div>
+    {% endfor %}
+  </div>
+
+  <script src="{% static 'js/app.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,23 @@
+{% extends "layouts/app.html" %}
+{% block title %}Profile{% endblock %}
+{% block page_title %}Your profile{% endblock %}
+
+{% block content %}
+<form method="post" class="card mx-auto max-w-3xl space-y-5 p-5 sm:p-6" novalidate>
+  {% csrf_token %}
+  {% include "partials/form_errors.html" %}
+  <div class="flex items-center gap-4 border-b border-slate-100 pb-5 dark:border-slate-800">
+    <span class="avatar h-14 w-14 text-lg">{{ user.initials }}</span>
+    <div>
+      <p class="font-display text-lg font-semibold text-slate-900 dark:text-white">{{ user.display_name }}</p>
+      <p class="text-sm text-slate-500 capitalize dark:text-slate-400">@{{ user.username }} · {{ primary_role }}</p>
+    </div>
+  </div>
+  <div class="grid gap-5 sm:grid-cols-2">
+    {% for field in form %}{% include "partials/field.html" %}{% endfor %}
+  </div>
+  <div class="flex justify-end border-t border-slate-100 pt-5 dark:border-slate-800">
+    <button class="btn btn-primary">Save changes</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,138 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}Book appointment{% endblock %}
+{% block page_title %}Book an appointment{% endblock %}
+
+{% block content %}
+<form method="post" class="grid grid-cols-1 gap-6 lg:grid-cols-3" id="booking-form" novalidate>
+  {% csrf_token %}
+  <section class="card space-y-5 p-5 sm:p-6 lg:col-span-2">
+    {% include "partials/form_errors.html" %}
+
+    {% if front_desk %}
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+      {% include "partials/field.html" with field=form.patient class="flex-1" %}
+      <a href="{% url 'patient_create' %}" class="btn btn-secondary">{% icon "user-plus" "h-4 w-4" %} New patient</a>
+    </div>
+    {% endif %}
+
+    <div class="grid gap-5 sm:grid-cols-2">
+      {% include "partials/field.html" with field=form.doctor %}
+      <div class="field">
+        <label class="label" for="{{ form.date.id_for_label }}">Date<span class="text-red-500" aria-hidden="true"> *</span></label>
+        <input type="date" name="date" id="{{ form.date.id_for_label }}" value="{{ form.date.value|date:'Y-m-d'|default:form.date.value }}" min="{% now 'Y-m-d' %}" required>
+        {{ form.date.errors }}
+      </div>
+    </div>
+
+    <fieldset>
+      <legend class="label">Available time slots<span class="text-red-500" aria-hidden="true"> *</span></legend>
+      <div id="slots" class="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6" aria-live="polite">
+        <p class="col-span-full text-sm text-slate-500 dark:text-slate-400">Choose a doctor and date to see free slots.</p>
+      </div>
+      {{ form.slot }}
+      {% if form.slot.errors %}<div class="field">{{ form.slot.errors }}</div>{% endif %}
+    </fieldset>
+
+    <div class="grid gap-5 sm:grid-cols-2">
+      {% include "partials/field.html" with field=form.appointment_type %}
+    </div>
+    {% include "partials/field.html" with field=form.reason %}
+
+    <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end dark:border-slate-800">
+      <a href="{% url 'appointments:list' %}" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary" id="book-submit" disabled>Confirm booking</button>
+    </div>
+  </section>
+
+  <aside class="card h-fit p-5 sm:p-6" aria-labelledby="summary-title">
+    <h2 id="summary-title" class="card-title">Summary</h2>
+    <dl class="mt-4 space-y-3 text-sm">
+      <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Doctor</dt><dd id="sum-doctor" class="text-right font-medium text-slate-900 dark:text-white">—</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">Speciality</dt><dd id="sum-spec" class="text-right text-slate-700 dark:text-slate-300">—</dd></div>
+      <div class="flex justify-between gap-3"><dt class="text-slate-500 dark:text-slate-400">When</dt><dd id="sum-when" class="text-right font-medium text-slate-900 dark:text-white">—</dd></div>
+      <div class="flex justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800"><dt class="text-slate-500 dark:text-slate-400">Consultation fee</dt><dd id="sum-fee" class="text-right font-semibold text-slate-900 dark:text-white">—</dd></div>
+    </dl>
+    <p class="mt-5 flex gap-2 rounded-card bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-400">{% icon "mail" "h-4 w-4 shrink-0" %} A confirmation email is sent to the patient and doctor.</p>
+  </aside>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const form = document.getElementById("booking-form");
+  const doctor = form.querySelector("[name=doctor]");
+  const date = form.querySelector("[name=date]");
+  const slotInput = form.querySelector("[name=slot]");
+  const slotsBox = document.getElementById("slots");
+  const submit = document.getElementById("book-submit");
+  const sum = (id, v) => (document.getElementById(id).textContent = v || "—");
+  let doctors = {};
+
+  fetch("/api/doctors/", { credentials: "same-origin" })
+    .then((r) => (r.ok ? r.json() : []))
+    .then((list) => {
+      list.forEach((d) => (doctors[d.id] = d));
+      updateSummary();
+    })
+    .catch(() => {});
+
+  function updateSummary() {
+    const d = doctors[doctor.value];
+    sum("sum-doctor", d && d.name);
+    sum("sum-spec", d && d.specialization);
+    sum("sum-fee", d && "₹" + Number(d.consultation_fee).toLocaleString("en-IN"));
+  }
+
+  function message(text) {
+    slotsBox.innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "col-span-full text-sm text-slate-500 dark:text-slate-400";
+    p.textContent = text;
+    slotsBox.appendChild(p);
+  }
+
+  function selectSlot(btn, slot) {
+    slotsBox.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", "false"));
+    btn.setAttribute("aria-pressed", "true");
+    slotInput.value = slot.start;
+    submit.disabled = false;
+    const when = new Date(slot.start);
+    sum("sum-when", when.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }) + " · " + slot.label);
+  }
+
+  function loadSlots() {
+    slotInput.value = "";
+    submit.disabled = true;
+    sum("sum-when", "");
+    updateSummary();
+    if (!doctor.value || !date.value) return message("Choose a doctor and date to see free slots.");
+    message("Loading slots…");
+    fetch(`/api/doctors/${doctor.value}/slots/?date=${date.value}`, { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((slots) => {
+        if (!slots.length) return message("No free slots on this day. Try another date.");
+        slotsBox.innerHTML = "";
+        slots.forEach((slot) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = slot.label;
+          btn.setAttribute("aria-pressed", "false");
+          btn.className =
+            "rounded-card border border-slate-200 bg-white px-2 py-2 text-sm font-medium tabular-nums text-slate-700 transition hover:border-primary-400 hover:text-primary-700 " +
+            "aria-pressed:border-primary-600 aria-pressed:bg-primary-600 aria-pressed:text-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200";
+          btn.addEventListener("click", () => selectSlot(btn, slot));
+          slotsBox.appendChild(btn);
+        });
+      })
+      .catch(() => message("Could not load slots. Please try again."));
+  }
+
+  doctor.addEventListener("change", loadSlots);
+  date.addEventListener("change", loadSlots);
+  if (doctor.value && date.value) loadSlots();
+})();
+</script>
+{% endblock %}

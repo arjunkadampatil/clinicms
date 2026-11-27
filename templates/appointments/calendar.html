@@ -1,0 +1,76 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}Calendar{% endblock %}
+{% block page_title %}Calendar{% endblock %}
+
+{% block head %}
+<style>
+  .fc { --fc-border-color: rgb(226 232 240); --fc-today-bg-color: rgb(238 242 255 / .6); --fc-page-bg-color: transparent; font-size: .8125rem; }
+  .dark .fc { --fc-border-color: rgb(30 41 59); --fc-today-bg-color: rgb(79 70 229 / .08); --fc-neutral-bg-color: rgb(15 23 42); color: rgb(203 213 225); }
+  .fc .fc-toolbar-title { font-family: "Plus Jakarta Sans", sans-serif; font-weight: 700; font-size: 1.125rem; }
+  .fc .fc-button { background: #4F46E5; border-color: #4F46E5; border-radius: 10px; text-transform: capitalize; font-weight: 600; padding: .35rem .75rem; }
+  .fc .fc-button:hover { background: #4338CA; border-color: #4338CA; }
+  .fc .fc-button-primary:not(:disabled).fc-button-active { background: #3730A3; border-color: #3730A3; }
+  .fc .fc-event { border-radius: 6px; padding: 1px 3px; cursor: pointer; }
+  .fc .fc-timegrid-slot { height: 2.25rem; }
+  @media (max-width: 640px) { .fc .fc-toolbar { flex-direction: column; gap: .5rem; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="card p-4 sm:p-5">
+  <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <ul class="flex flex-wrap gap-3 text-xs text-slate-600 dark:text-slate-400" aria-label="Legend">
+      <li class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#4F46E5]"></span>Booked</li>
+      <li class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#0891B2]"></span>Checked in</li>
+      <li class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#059669]"></span>Completed</li>
+      <li class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-[#94A3B8]"></span>Cancelled</li>
+    </ul>
+    {% if doctors %}
+    <div>
+      <label for="cal-doctor" class="sr-only">Filter by doctor</label>
+      <select id="cal-doctor" class="input sm:w-56">
+        <option value="">All doctors</option>
+        {% for d in doctors %}<option value="{{ d.pk }}">{{ d }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}
+  </div>
+  <div id="calendar" class="min-h-[600px]"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js" defer></script>
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const el = document.getElementById("calendar");
+  const doctorSelect = document.getElementById("cal-doctor");
+  const mobile = window.matchMedia("(max-width: 640px)").matches;
+  const calendar = new FullCalendar.Calendar(el, {
+    initialView: mobile ? "timeGridDay" : "timeGridWeek",
+    headerToolbar: { left: "prev,next today", center: "title", right: mobile ? "timeGridDay,listWeek" : "dayGridMonth,timeGridWeek,timeGridDay,listWeek" },
+    slotMinTime: "09:00:00",
+    slotMaxTime: "20:00:00",
+    allDaySlot: false,
+    nowIndicator: true,
+    firstDay: 1,
+    height: "auto",
+    eventTimeFormat: { hour: "numeric", minute: "2-digit", meridiem: "short" },
+    dayMaxEvents: 4,
+    events: function (info, success, failure) {
+      const params = new URLSearchParams({ start: info.startStr, end: info.endStr });
+      if (doctorSelect && doctorSelect.value) params.set("doctor", doctorSelect.value);
+      fetch("{% url 'appointments:calendar_events' %}?" + params, { credentials: "same-origin" })
+        .then((r) => r.json()).then(success).catch(failure);
+    },
+    eventDidMount: function (info) {
+      info.el.title = info.event.title + " — " + info.event.extendedProps.status;
+    },
+  });
+  calendar.render();
+  if (doctorSelect) doctorSelect.addEventListener("change", () => calendar.refetchEvents());
+});
+</script>
+{% endblock %}

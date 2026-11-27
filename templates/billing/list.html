@@ -1,0 +1,51 @@
+{% extends "layouts/app.html" %}
+{% load clinic %}
+
+{% block title %}Invoices{% endblock %}
+{% block page_title %}Invoices{% endblock %}
+
+{% block content %}
+<section class="card">
+  <form method="get" class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center dark:border-slate-800" data-autosubmit role="search">
+    {% include "partials/search.html" with placeholder="Invoice number or patient" label="Search invoices" %}
+    <label for="f-status" class="sr-only">Status</label>
+    <select id="f-status" name="status" class="input sm:w-40">
+      <option value="">All</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-secondary">Filter</button>
+    {% if query or status %}<a href="{% url 'billing:list' %}" class="btn btn-ghost">Clear</a>{% endif %}
+  </form>
+  {% if page.object_list %}
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead><tr>
+        <th scope="col">Invoice</th>
+        {% if primary_role != "patient" %}<th scope="col">Patient</th>{% endif %}
+        <th scope="col" class="hidden md:table-cell">Doctor</th>
+        <th scope="col" class="hidden sm:table-cell">Issued</th>
+        <th scope="col" class="text-right">Amount</th>
+        <th scope="col">Status</th>
+      </tr></thead>
+      <tbody>
+      {% for inv in page %}
+        <tr>
+          <td><a href="{% url 'billing:detail' inv.pk %}" class="font-medium text-slate-900 hover:text-primary-600 dark:text-white">{{ inv.number }}</a></td>
+          {% if primary_role != "patient" %}<td>{{ inv.appointment.patient.get_full_name }}</td>{% endif %}
+          <td class="hidden text-slate-600 md:table-cell dark:text-slate-400">{{ inv.appointment.doctor }}</td>
+          <td class="hidden whitespace-nowrap text-slate-600 sm:table-cell dark:text-slate-400">{{ inv.issued_at|date:"j M Y" }}</td>
+          <td class="text-right font-semibold text-slate-900 tabular-nums dark:text-white">{{ inv.total|money }}</td>
+          <td>{% status_badge inv %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "partials/pagination.html" %}
+  {% elif query or status %}
+    {% include "partials/empty.html" with icon="search" title="No matching invoices" %}
+  {% else %}
+    {% include "partials/empty.html" with icon="receipt" title="No invoices yet" text="Invoices are generated automatically when a consultation is completed." %}
+  {% endif %}
+</section>
+{% endblock %}

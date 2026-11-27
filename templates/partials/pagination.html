@@ -1,0 +1,19 @@
+{% load clinic %}
+{% if page.paginator.num_pages > 1 %}
+<nav class="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm sm:flex-row dark:border-slate-800" aria-label="Pagination">
+  <p class="text-slate-500 dark:text-slate-400">Showing <span class="font-medium text-slate-700 dark:text-slate-200">{{ page.start_index }}–{{ page.end_index }}</span> of <span class="font-medium text-slate-700 dark:text-slate-200">{{ page.paginator.count }}</span></p>
+  <div class="flex items-center gap-2">
+    {% if page.has_previous %}
+      <a class="btn btn-secondary btn-sm" href="?{% query_with page=page.previous_page_number %}" rel="prev">{% icon "chevron-left" "h-4 w-4" %} Previous</a>
+    {% else %}
+      <span class="btn btn-secondary btn-sm opacity-50" aria-disabled="true">{% icon "chevron-left" "h-4 w-4" %} Previous</span>
+    {% endif %}
+    <span class="px-2 text-slate-500 tabular-nums dark:text-slate-400">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}
+      <a class="btn btn-secondary btn-sm" href="?{% query_with page=page.next_page_number %}" rel="next">Next {% icon "chevron-right" "h-4 w-4" %}</a>
+    {% else %}
+      <span class="btn btn-secondary btn-sm opacity-50" aria-disabled="true">Next {% icon "chevron-right" "h-4 w-4" %}</span>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

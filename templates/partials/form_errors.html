@@ -1,0 +1,7 @@
+{% load clinic %}
+{% if form.non_field_errors %}
+<div class="mb-5 flex gap-3 rounded-card border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" role="alert">
+  {% icon "alert" "h-5 w-5 shrink-0" %}
+  <div>{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>
+</div>
+{% endif %}

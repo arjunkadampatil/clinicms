@@ -1,20 +1,31 @@
-# users/admin.py
 from django.contrib import admin
-from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+
 from .models import User
 
-class CustomUserAdmin(UserAdmin):
-    list_display = ('username', 'email', 'first_name', 'last_name', 'role', 'is_staff', 'date_joined')
-    list_filter = ('role', 'is_staff', 'is_superuser', 'is_active', 'date_joined')
-    search_fields = ('username', 'first_name', 'last_name', 'email')
-    ordering = ('date_joined',)
-    
-    fieldsets = UserAdmin.fieldsets + (
-        ('Role Information', {'fields': ('role',)}),
-    )
-    
-    add_fieldsets = UserAdmin.add_fieldsets + (
-        ('Role Information', {'fields': ('role',)}),
-    )
 
-admin.site.register(User, CustomUserAdmin)
+@admin.register(User)
+class UserAdmin(BaseUserAdmin):
+    list_display = ("username", "get_full_name", "role", "email", "phone", "is_active")
+    list_filter = ("role", "is_active", "is_staff")
+    search_fields = ("username", "first_name", "last_name", "email", "phone")
+    fieldsets = BaseUserAdmin.fieldsets + (
+        (
+            "Clinic",
+            {
+                "fields": (
+                    "role",
+                    "phone",
+                    "date_of_birth",
+                    "gender",
+                    "blood_group",
+                    "address",
+                    "specialization",
+                    "consultation_fee",
+                )
+            },
+        ),
+    )
+    add_fieldsets = BaseUserAdmin.add_fieldsets + (
+        ("Clinic", {"fields": ("role", "first_name", "last_name", "email")}),
+    )

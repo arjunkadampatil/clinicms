@@ -1,31 +1,19 @@
 from django.contrib import admin
 
-# Register your models here
+from .models import Appointment, DoctorAvailability
 
-# appointments/admin.py
-from django.contrib import admin
-from .models import Appointment
 
 @admin.register(Appointment)
 class AppointmentAdmin(admin.ModelAdmin):
-    list_display = ('patient', 'doctor', 'appointment_datetime', 'appointment_type', 'status', 'created_at')
-    list_filter = ('status', 'appointment_type', 'appointment_datetime', 'created_at')
-    search_fields = ('patient__username', 'doctor__username', 'symptoms', 'notes')
-    date_hierarchy = 'appointment_datetime'
-    ordering = ('-appointment_datetime',)
-    
-    fieldsets = (
-        ('Appointment Details', {
-            'fields': ('patient', 'doctor', 'appointment_datetime', 'appointment_type')
-        }),
-        ('Medical Information', {
-            'fields': ('symptoms', 'notes', 'status')
-        }),
-        ('Timestamps', {
-            'fields': ('created_at', 'updated_at'),
-            'classes': ('collapse',)
-        })
-    )
-    
-    readonly_fields = ('created_at', 'updated_at')
+    list_display = ("id", "patient", "doctor", "start", "appointment_type", "status")
+    list_filter = ("status", "appointment_type", "doctor")
+    search_fields = ("patient__username", "patient__first_name", "patient__last_name", "reason")
+    date_hierarchy = "start"
+    autocomplete_fields = ("patient", "doctor")
+    readonly_fields = ("created_at", "updated_at", "checked_in_at", "completed_at", "cancelled_at")
 
+
+@admin.register(DoctorAvailability)
+class DoctorAvailabilityAdmin(admin.ModelAdmin):
+    list_display = ("doctor", "weekday", "start_time", "end_time", "slot_minutes")
+    list_filter = ("weekday", "doctor")

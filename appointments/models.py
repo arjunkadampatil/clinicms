@@ -1,200 +1,106 @@
+from django.conf import settings
 from django.db import models
-from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.utils import timezone
-from django.core.exceptions import ValidationError
 
-User = get_user_model()
+
+class DoctorAvailability(models.Model):
+    class Weekday(models.IntegerChoices):
+        MONDAY = 0
+        TUESDAY = 1
+        WEDNESDAY = 2
+        THURSDAY = 3
+        FRIDAY = 4
+        SATURDAY = 5
+        SUNDAY = 6
+
+    doctor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="availabilities")
+    weekday = models.IntegerField(choices=Weekday.choices)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    slot_minutes = models.PositiveSmallIntegerField(default=30)
+
+    class Meta:
+        ordering = ["doctor", "weekday", "start_time"]
+        verbose_name_plural = "doctor availabilities"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(start_time__lt=models.F("end_time")),
+                name="availability_start_before_end",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.doctor} · {self.get_weekday_display()} {self.start_time:%H:%M}–{self.end_time:%H:%M}"
+
 
 class Appointment(models.Model):
-    STATUS_CHOICES = [
-        ("pending", "Pending"),
-        ("completed", "Completed"),
-        ("cancelled", "Cancelled"),
-    ]
+    class Status(models.TextChoices):
+        BOOKED = "booked", "Booked"
+        CHECKED_IN = "checked_in", "Checked in"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
 
-    TYPE_CHOICES = [
-        ("consultation", "Consultation"),
-        ("follow_up", "Follow-up"),
-        ("emergency", "Emergency"),
-        ("check_up", "Check-up"),
-    ]
+    class Type(models.TextChoices):
+        CONSULTATION = "consultation", "Consultation"
+        FOLLOW_UP = "follow_up", "Follow-up"
+        CHECK_UP = "check_up", "Check-up"
+
+    TRANSITIONS = {
+        Status.BOOKED: {Status.CHECKED_IN, Status.CANCELLED},
+        Status.CHECKED_IN: {Status.COMPLETED, Status.CANCELLED},
+        Status.COMPLETED: set(),
+        Status.CANCELLED: set(),
+    }
+    ACTIVE_STATUSES = (Status.BOOKED, Status.CHECKED_IN)
 
     patient = models.ForeignKey(
-        User, 
-        on_delete=models.CASCADE, 
-        related_name="appointments_as_patient"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="appointments_as_patient"
     )
     doctor = models.ForeignKey(
-        User, 
-        on_delete=models.CASCADE, 
-        related_name="appointments_as_doctor"
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="appointments_as_doctor"
     )
-    
-    # Main appointment datetime
-    appointment_datetime = models.DateTimeField()
-    
-    # Additional fields
-    appointment_type = models.CharField(
-        max_length=20,
-        choices=TYPE_CHOICES,
-        default="consultation"
-    )
-    
-    symptoms = models.TextField(
-        blank=True, 
-        null=True,
-        help_text="Patient's symptoms or reason for visit"
-    )
-    notes = models.TextField(
-        blank=True, 
-        null=True,
-        help_text="Doctor's notes after consultation"
-    )
-    phone = models.CharField(
-        max_length=15, 
-        blank=True, 
-        null=True,
-        help_text="Contact phone number"
-    )
-    email = models.EmailField(
-        blank=True, 
-        null=True,
-        help_text="Contact email address"
-    )
+    start = models.DateTimeField()
+    end = models.DateTimeField()
+    appointment_type = models.CharField(max_length=20, choices=Type.choices, default=Type.CONSULTATION)
+    reason = models.TextField(blank=True)
+    notes = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.BOOKED)
 
-    status = models.CharField(
-        max_length=20, 
-        choices=STATUS_CHOICES, 
-        default="pending"
-    )
-    
-    # Tracking fields
-    is_rescheduled = models.BooleanField(
-        default=False,
-        help_text="True if this appointment has been rescheduled"
-    )
-    
+    booked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    checked_in_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-appointment_datetime"]
-        # Remove unique constraint to allow rescheduling
+        ordering = ["-start"]
         indexes = [
-            models.Index(fields=['doctor', 'appointment_datetime']),
-            models.Index(fields=['patient', 'status']),
-            models.Index(fields=['appointment_datetime']),
+            models.Index(fields=["doctor", "start"]),
+            models.Index(fields=["patient", "status"]),
+            models.Index(fields=["status", "start"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["doctor", "start"],
+                condition=~Q(status="cancelled"),
+                name="unique_active_doctor_slot",
+            ),
+            models.CheckConstraint(condition=Q(start__lt=models.F("end")), name="appointment_start_before_end"),
         ]
 
-    def clean(self):
-        """Custom validation"""
-        super().clean()
-        
-        # Validate appointment is in the future (except for completed ones)
-        if self.appointment_datetime and self.status not in ['completed', 'cancelled']:
-            if self.appointment_datetime <= timezone.now():
-                raise ValidationError("Appointments must be scheduled for future dates.")
+    def __str__(self):
+        local = timezone.localtime(self.start)
+        return f"{self.patient} with {self.doctor} on {local:%d %b %Y, %H:%M}"
 
-        
-        # Check for conflicts only if not cancelled
-        if self.status != "cancelled" and self.appointment_datetime:
-            conflict = Appointment.objects.filter(
-                doctor=self.doctor,
-                appointment_datetime=self.appointment_datetime,
-                status__in=["pending", "completed"]
-            ).exclude(id=self.id if self.id else None)
-            
-            if conflict.exists():
-                raise ValidationError(
-                    f"Dr. {self.doctor.username} already has an appointment at this time."
-                )
+    def can_transition(self, new_status):
+        return new_status in self.TRANSITIONS[self.status]
 
-    def save(self, *args, **kwargs):
-        self.clean()
-        super().save(*args, **kwargs)
+    @property
+    def is_active(self):
+        return self.status in self.ACTIVE_STATUSES
 
     @property
     def is_upcoming(self):
-        """Check if appointment is upcoming"""
-        return self.appointment_datetime > timezone.now() and self.status == 'pending'
-    
-    @property
-    def is_today(self):
-        """Check if appointment is today"""
-        return self.appointment_datetime.date() == timezone.now().date()
-    
-    @property
-    def time_until_appointment(self):
-        """Get time until appointment"""
-        if self.is_upcoming:
-            delta = self.appointment_datetime - timezone.now()
-            days = delta.days
-            hours = delta.seconds // 3600
-            
-            if days > 0:
-                return f"in {days} day{'s' if days != 1 else ''}"
-            elif hours > 0:
-                return f"in {hours} hour{'s' if hours != 1 else ''}"
-            else:
-                return "soon"
-        return None
-
-    def __str__(self):
-        return f"{self.patient.username} → Dr. {self.doctor.username} on {self.appointment_datetime.strftime('%Y-%m-%d %H:%M')} ({self.status})"
-
-
-class Slot(models.Model):
-    """Doctor availability slots"""
-    doctor = models.ForeignKey(
-        User, 
-        on_delete=models.CASCADE, 
-        related_name="slots"
-    )
-    start_time = models.DateTimeField()
-    end_time = models.DateTimeField()
-    is_available = models.BooleanField(default=True)
-    
-    # Slot types
-    SLOT_TYPES = [
-        ('regular', 'Regular'),
-        ('emergency', 'Emergency'),
-        ('blocked', 'Blocked'),  # For doctor's personal time
-    ]
-    slot_type = models.CharField(
-        max_length=20,
-        choices=SLOT_TYPES,
-        default='regular'
-    )
-
-    class Meta:
-        ordering = ['start_time']
-        unique_together = ('doctor', 'start_time')
-
-    def clean(self):
-        """Validate slot times"""
-        super().clean()
-        if self.start_time and self.end_time:
-            if self.start_time >= self.end_time:
-                raise ValidationError("Start time must be before end time.")
-            
-            if self.start_time < timezone.now():
-                raise ValidationError("Cannot create slots in the past.")
-
-    def save(self, *args, **kwargs):
-        self.clean()
-        super().save(*args, **kwargs)
-
-    @property
-    def duration(self):
-        """Get slot duration in minutes"""
-        if self.start_time and self.end_time:
-            return int((self.end_time - self.start_time).total_seconds() / 60)
-        return 0
-
-    def __str__(self):
-        status = "Available" if self.is_available else "Booked"
-        return f"Dr. {self.doctor.username}: {self.start_time.strftime('%Y-%m-%d %H:%M')} - {self.end_time.strftime('%H:%M')} ({status})"
-
-
-# Prescription model removed from here since you have a separate prescriptions app
-# The dashboard will work with your existing prescriptions.Prescription model
+        return self.is_active and self.start >= timezone.now()

@@ -1,0 +1,7 @@
+Hello {{ a.patient.get_full_name|default:a.patient.username }},
+
+Your appointment #{{ a.pk }} with {{ a.doctor }} on {{ a.start|date:"l, d M Y" }} at {{ a.start|time:"h:i A" }} has been cancelled.
+
+You can book a new slot any time from your patient portal.
+
+{{ clinic.NAME }} · {{ clinic.PHONE }}

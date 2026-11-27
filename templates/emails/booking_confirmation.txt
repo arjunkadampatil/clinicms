@@ -1,0 +1,14 @@
+Hello {{ a.patient.get_full_name|default:a.patient.username }},
+
+Your appointment is confirmed.
+
+  Doctor : {{ a.doctor }}{% if a.doctor.specialization %} ({{ a.doctor.specialization }}){% endif %}
+  When   : {{ a.start|date:"l, d M Y" }} at {{ a.start|time:"h:i A" }}
+  Type   : {{ a.get_appointment_type_display }}
+  Ref    : #{{ a.pk }}
+
+Please arrive 10 minutes early and bring any previous reports.
+To cancel, sign in to your patient portal or call {{ clinic.PHONE }}.
+
+{{ clinic.NAME }}
+{{ clinic.ADDRESS }}

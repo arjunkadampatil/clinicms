@@ -34,3 +34,5 @@ node_modules/
 replit.nix
 .DS_Store
 Thumbs.db
+
+.vercel

@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 1.6cm 1.6cm 2cm 1.6cm;
+    @frame footer { -pdf-frame-content: footer; bottom: 0.8cm; margin-left: 1.6cm; margin-right: 1.6cm; height: 1cm; } }
+  body { font-family: Helvetica; font-size: 10pt; color: #1e293b; }
+  .brand { font-size: 18pt; font-weight: bold; color: #4F46E5; }
+  .muted { color: #64748b; }
+  .small { font-size: 8.5pt; }
+  .title { font-size: 13pt; font-weight: bold; color: #0f172a; }
+  table.header td { vertical-align: top; }
+  .rule { border-bottom: 2px solid #4F46E5; margin: 8px 0 14px 0; }
+  table.items { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  table.items th { background-color: #eef2ff; color: #3730a3; text-align: left; padding: 6px; font-size: 9pt; border-bottom: 1px solid #c7d2fe; }
+  table.items td { padding: 6px; border-bottom: 1px solid #e2e8f0; }
+  .right { text-align: right; }
+  .box { border: 1px solid #e2e8f0; padding: 8px; background-color: #f8fafc; }
+  .label { color: #64748b; font-size: 8.5pt; }
+</style>
+</head>
+<body>
+  <table class="header" width="100%">
+    <tr>
+      <td width="60%">
+        <div class="brand">{{ clinic.NAME }}</div>
+        <div class="muted small">{{ clinic.ADDRESS }}<br>{{ clinic.PHONE }}</div>
+      </td>
+      <td width="40%" class="right">{% block doc_meta %}{% endblock %}</td>
+    </tr>
+  </table>
+  <div class="rule"></div>
+  {% block content %}{% endblock %}
+  <div id="footer" class="muted small" style="text-align:center">{{ clinic.NAME }} · Computer-generated document · Demo data only</div>
+</body>
+</html>

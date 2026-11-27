@@ -1,0 +1,36 @@
+{% extends "pdf/base.html" %}
+{% block doc_meta %}
+<div class="title">INVOICE</div>
+<div class="muted small">{{ invoice.number }}<br>Issued {{ invoice.issued_at|date:"d M Y" }}</div>
+{% if invoice.status == "paid" %}<div style="color:#059669; font-weight:bold; margin-top:4px">PAID · {{ invoice.get_payment_method_display }}</div>{% else %}<div style="color:#b45309; font-weight:bold; margin-top:4px">PAYMENT DUE</div>{% endif %}
+{% endblock %}
+{% block content %}
+<table width="100%" class="box">
+  <tr>
+    <td width="55%"><div class="label">BILL TO</div><b>{{ a.patient.get_full_name|default:a.patient.username }}</b><br>{{ a.patient.address }}<br>{{ a.patient.phone }}</td>
+    <td width="45%"><div class="label">CONSULTATION</div>{{ a.doctor }}<br>{{ a.start|date:"d M Y, h:i A" }}<br><span class="muted small">Appointment #{{ a.pk }}</span></td>
+  </tr>
+</table>
+
+<table class="items">
+  <tr><th width="6%">#</th><th width="50%">Description</th><th width="10%" class="right">Qty</th><th width="16%" class="right">Rate (Rs.)</th><th width="18%" class="right">Amount (Rs.)</th></tr>
+  {% for item in invoice.items.all %}
+  <tr>
+    <td>{{ forloop.counter }}</td>
+    <td>{{ item.description }}<br><span class="muted small">{{ item.get_kind_display }}</span></td>
+    <td class="right">{{ item.quantity }}</td>
+    <td class="right">{{ item.unit_price|floatformat:2 }}</td>
+    <td class="right">{{ item.line_total|floatformat:2 }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<table width="100%" style="margin-top:10px">
+  <tr><td width="60%"></td><td width="22%" class="muted">Subtotal</td><td width="18%" class="right">Rs. {{ invoice.subtotal|floatformat:2 }}</td></tr>
+  {% if invoice.discount %}<tr><td></td><td class="muted">Discount</td><td class="right">- Rs. {{ invoice.discount|floatformat:2 }}</td></tr>{% endif %}
+  <tr><td></td><td style="border-top:1px solid #cbd5e1; padding-top:4px"><b>Total</b></td><td class="right" style="border-top:1px solid #cbd5e1; padding-top:4px"><b>Rs. {{ invoice.total|floatformat:2 }}</b></td></tr>
+</table>
+
+<br>
+<p class="muted small">Medical consultations are exempt from GST. Thank you for visiting {{ clinic.NAME }}.</p>
+{% endblock %}

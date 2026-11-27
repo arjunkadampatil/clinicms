@@ -1,0 +1,48 @@
+{% extends "pdf/base.html" %}
+{% block doc_meta %}
+<div class="title">PRESCRIPTION</div>
+<div class="muted small">Rx #{{ p.pk }}<br>{{ p.created_at|date:"d M Y, h:i A" }}</div>
+{% endblock %}
+{% block content %}
+<table width="100%" class="box">
+  <tr>
+    <td width="55%">
+      <div class="label">PATIENT</div>
+      <b>{{ a.patient.get_full_name|default:a.patient.username }}</b><br>
+      {% if a.patient.age %}{{ a.patient.age }} years{% endif %}{% if a.patient.gender %} · {{ a.patient.get_gender_display }}{% endif %}{% if a.patient.blood_group %} · {{ a.patient.blood_group }}{% endif %}<br>
+      {% if a.patient.phone %}{{ a.patient.phone }}{% endif %}
+    </td>
+    <td width="45%">
+      <div class="label">DOCTOR</div>
+      <b>{{ a.doctor }}</b><br>{{ a.doctor.specialization }}<br>
+      <span class="muted small">Visit: {{ a.start|date:"d M Y, h:i A" }}</span>
+    </td>
+  </tr>
+</table>
+
+<p><span class="label">DIAGNOSIS</span><br><b>{{ p.diagnosis }}</b></p>
+
+<table class="items">
+  <tr><th width="5%">#</th><th width="38%">Medicine</th><th width="22%">Dosage</th><th width="10%">Days</th><th width="8%" class="right">Qty</th><th width="17%">Instructions</th></tr>
+  {% for item in items %}
+  <tr>
+    <td>{{ forloop.counter }}</td>
+    <td><b>{{ item.medicine.name }}</b> {{ item.medicine.strength }}<br><span class="muted small">{{ item.medicine.form }}</span></td>
+    <td>{{ item.frequency }}<br><span class="muted small">{{ item.get_frequency_display }}</span></td>
+    <td>{{ item.duration_days }}</td>
+    <td class="right">{{ item.quantity }}</td>
+    <td class="small">{{ item.instructions }}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="6" class="muted">No medicines prescribed.</td></tr>
+  {% endfor %}
+</table>
+
+{% if p.advice %}<p><span class="label">ADVICE</span><br>{{ p.advice }}</p>{% endif %}
+{% if p.follow_up_in_days %}<p><span class="label">FOLLOW-UP</span><br>Review after {{ p.follow_up_in_days }} days.</p>{% endif %}
+
+<br><br>
+<table width="100%"><tr><td width="60%"></td><td width="40%" class="right">
+  <div style="border-top:1px solid #94a3b8; padding-top:4px">{{ a.doctor }}<br><span class="muted small">{{ a.doctor.specialization }}</span></div>
+</td></tr></table>
+{% endblock %}
